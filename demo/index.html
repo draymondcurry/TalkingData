@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>倒计时</title>
+<style>
+  :root{
+    --bg: radial-gradient(1200px 600px at 50% -10%, #1c2242 0%, #0d1020 55%, #080a14 100%);
+    --card: rgba(255,255,255,.045);
+    --line: rgba(255,255,255,.10);
+    --text: #eef1fb;
+    --muted: #9aa3c4;
+    --accent: #6f9bff;
+    --warn: #ffb454;
+    --danger: #ff7a7a;
+    --done: #52d9a0;
+    --radius: 20px;
+  }
+  *{ box-sizing: border-box; }
+  html,body{ height: 100%; }
+  body{
+    margin: 0;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                 "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .card{
+    width: min(420px, 100%);
+    padding: 30px 26px 26px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: 0 24px 60px rgba(0,0,0,.45);
+    backdrop-filter: blur(12px);
+    text-align: center;
+  }
+  .title{
+    margin: 0 0 20px;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: .32em;
+    text-indent: .32em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .timer{ position: relative; width: 250px; height: 250px; margin: 0 auto 22px; }
+  .ring{ width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring-track{ fill: none; stroke: rgba(255,255,255,.07); stroke-width: 12; }
+  .ring-progress{
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 12;
+    stroke-linecap: round;
+    filter: drop-shadow(0 0 10px rgba(111,155,255,.45));
+    transition: stroke .35s ease, filter .35s ease;
+  }
+  .display{
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .digits{
+    font-size: 74px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -.02em;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+    transition: color .3s ease, transform .2s ease;
+  }
+  .unit{ font-size: 13px; color: var(--muted); letter-spacing: .18em; }
+  .status{
+    min-height: 20px;
+    font-size: 13px;
+    letter-spacing: .06em;
+    color: var(--muted);
+  }
+  .timer.warn .ring-progress{ stroke: var(--warn); }
+  .timer.warn .digits{ color: var(--warn); }
+  .timer.paused .ring-progress{ opacity: .55; }
+  .timer.paused .digits{ color: var(--warn); }
+  .timer.done .ring-progress{ stroke: var(--done); }
+  .timer.done .digits{ color: var(--done); animation: pop .45s ease; }
+  @keyframes pop{ 0%{ transform: scale(.86);} 60%{ transform: scale(1.08);} 100%{ transform: scale(1);} }
+
+  .field{ display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 12px; }
+  .field label{ font-size: 13px; color: var(--muted); }
+  .field input{
+    width: 92px;
+    padding: 8px 10px;
+    text-align: center;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+    background: rgba(255,255,255,.06);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    outline: none;
+  }
+  .field input:focus{ border-color: var(--accent); box-shadow: 0 0 0 3px rgba(111,155,255,.18); }
+  .presets{ display: flex; justify-content: center; gap: 8px; margin-bottom: 22px; flex-wrap: wrap; }
+  .preset{
+    padding: 6px 12px;
+    font: inherit;
+    font-size: 12.5px;
+    color: var(--muted);
+    background: rgba(255,255,255,.05);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    cursor: pointer;
+    transition: color .2s, background .2s, border-color .2s;
+  }
+  .preset:hover{ color: var(--text); background: rgba(255,255,255,.09); }
+  .preset[aria-pressed="true"]{ color: #08122a; background: var(--accent); border-color: var(--accent); font-weight: 600; }
+
+  .actions{ display: flex; gap: 10px; }
+  .btn{
+    flex: 1;
+    padding: 13px 16px;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+    background: rgba(255,255,255,.07);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: transform .12s ease, background .2s, opacity .2s;
+  }
+  .btn:hover{ background: rgba(255,255,255,.12); }
+  .btn:active{ transform: translateY(1px) scale(.995); }
+  .btn.primary{
+    color: #08122a;
+    background: var(--accent);
+    border-color: transparent;
+    box-shadow: 0 8px 22px rgba(111,155,255,.28);
+  }
+  .btn.primary:hover{ background: #85a9ff; }
+  .btn:disabled{ opacity: .45; cursor: not-allowed; }
+  .foot{
+    margin: 18px 0 0;
+    font-size: 12px;
+    color: rgba(154,163,196,.75);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .sound{
+    font: inherit;
+    font-size: 12px;
+    color: var(--muted);
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 4px 6px;
+    border-radius: 8px;
+  }
+  .sound:hover{ color: var(--text); background: rgba(255,255,255,.07); }
+  kbd{
+    font: inherit;
+    font-size: 11px;
+    padding: 1px 6px;
+    border: 1px solid var(--line);
+    border-bottom-width: 2px;
+    border-radius: 5px;
+    background: rgba(255,255,255,.05);
+    color: var(--muted);
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{ animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+  <main class="card">
+    <h1 class="title">倒计时</h1>
+
+    <div class="timer" id="timer">
+      <svg class="ring" viewBox="0 0 240 240" aria-hidden="true">
+        <circle class="ring-track" cx="120" cy="120" r="104"></circle>
+        <circle class="ring-progress" id="ring" cx="120" cy="120" r="104"></circle>
+      </svg>
+      <div class="display">
+        <div class="digits" id="digits" role="timer" aria-live="polite">10</div>
+        <div class="unit">秒</div>
+        <div class="status" id="status">准备就绪</div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="duration">时长（秒）</label>
+      <input id="duration" type="number" min="1" max="3600" step="1" value="10" inputmode="numeric">
+    </div>
+
+    <div class="presets" id="presets">
+      <button class="preset" type="button" data-seconds="10" aria-pressed="true">10 秒</button>
+      <button class="preset" type="button" data-seconds="30" aria-pressed="false">30 秒</button>
+      <button class="preset" type="button" data-seconds="60" aria-pressed="false">1 分钟</button>
+      <button class="preset" type="button" data-seconds="300" aria-pressed="false">5 分钟</button>
+    </div>
+
+    <div class="actions">
+      <button class="btn primary" id="toggle" type="button">开始</button>
+      <button class="btn" id="reset" type="button">重置</button>
+    </div>
+
+    <p class="foot">
+      <span><kbd>空格</kbd> 开始/暂停 · <kbd>R</kbd> 重置</span>
+      <button class="sound" id="sound" type="button" aria-pressed="true">🔔 音效开</button>
+    </p>
+  </main>
+
+<script>
+(() => {
+  'use strict';
+
+  const DEFAULT_SECONDS = 10;
+  const MIN_SECONDS = 1;
+  const MAX_SECONDS = 3600;
+  const WARN_SECONDS = 3;
+
+  const CIRCUMFERENCE = 2 * Math.PI * 104;
+
+  const timerEl   = document.getElementById('timer');
+  const ringEl    = document.getElementById('ring');
+  const digitsEl  = document.getElementById('digits');
+  const statusEl  = document.getElementById('status');
+  const inputEl   = document.getElementById('duration');
+  const toggleBtn = document.getElementById('toggle');
+  const resetBtn  = document.getElementById('reset');
+  const soundBtn  = document.getElementById('sound');
+  const presetsEl = document.getElementById('presets');
+
+  let durationMs = DEFAULT_SECONDS * 1000;
+  let remainingMs = durationMs;
+  let endAt = 0;              // 结束时间戳（performance.now() 时基）
+  let running = false;
+  let finished = false;
+  let started = false;
+  let rafId = null;
+  let soundOn = true;
+  let audioCtx = null;
+
+  ringEl.style.strokeDasharray = `${CIRCUMFERENCE} ${CIRCUMFERENCE}`;
+  ringEl.style.strokeDashoffset = '0';
+
+  /* ---------- 渲染 ---------- */
+
+  function render() {
+    const fraction = durationMs > 0 ? Math.min(1, Math.max(0, remainingMs / durationMs)) : 0;
+    ringEl.style.strokeDashoffset = `${CIRCUMFERENCE * (1 - fraction)}`;
+
+    const secondsLeft = Math.ceil(remainingMs / 1000);
+    const text = String(secondsLeft);
+    if (digitsEl.textContent !== text) digitsEl.textContent = text;
+
+    const secs = secondsLeft;
+    const low = secs <= WARN_SECONDS;
+    timerEl.classList.toggle('warn', !finished && (running || started) && low);
+    timerEl.classList.toggle('paused', !finished && !running && started);
+    timerEl.classList.toggle('done', finished);
+  }
+
+  function setStatus(text) { statusEl.textContent = text; }
+
+  function setToggleLabel() {
+    if (finished)       toggleBtn.textContent = '再来一次';
+    else if (running)   toggleBtn.textContent = '暂停';
+    else if (started)   toggleBtn.textContent = '继续';
+    else                toggleBtn.textContent = '开始';
+  }
+  function syncUI() {
+    render();
+    setToggleLabel();
+    presetsEl.querySelectorAll('.preset').forEach(btn => {
+      const seconds = Number(btn.dataset.seconds);
+      btn.setAttribute('aria-pressed', String(seconds * 1000 === durationMs));
+    });
+  }
+
+  /* ---------- 计时循环 ---------- */
+
+  function tick(now) {
+    remainingMs = Math.max(0, endAt - now);
+    if (remainingMs <= 0) {
+      finish();
+      return;
+    }
+    render();
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function start() {
+    if (finished) {
+      remainingMs = durationMs;
+      finished = false;
+    }
+    if (remainingMs <= 0) remainingMs = durationMs;
+    ensureAudio();
+    endAt = performance.now() + remainingMs;
+    running = true;
+    started = true;
+    setStatus('倒计时中…');
+    cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(tick);
+    syncUI();
+  }
+
+  function pause() {
+    // 用原始结束时间戳结算，暂停点精确到毫秒，不会被上一帧的旧值抹掉零头
+    remainingMs = Math.max(0, endAt - performance.now());
+    endAt = 0;
+    running = false;
+    cancelAnimationFrame(rafId);
+    rafId = null;
+    setStatus('已暂停 · 可继续');
+    syncUI();
+  }
+
+  function finish() {
+    running = false;
+    finished = true;
+    remainingMs = 0;
+    cancelAnimationFrame(rafId);
+    rafId = null;
+    setStatus('时间到！');
+    render();
+    setToggleLabel();
+    if (soundOn) beep();
+  }
+
+  function reset() {
+    running = false;
+    finished = false;
+    started = false;
+    cancelAnimationFrame(rafId);
+    rafId = null;
+    remainingMs = durationMs;
+    setStatus('准备就绪');
+    syncUI();
+  }
+
+  function toggle() {
+    if (running) pause();
+    else start();
+  }
+
+  /* ---------- 时长设置 ---------- */
+
+  function setDuration(seconds, { syncInput = true } = {}) {
+    const value = Number(seconds);
+    if (!Number.isFinite(value)) return;
+    const clamped = Math.min(MAX_SECONDS, Math.max(MIN_SECONDS, value));
+    durationMs = clamped * 1000;
+    remainingMs = durationMs;
+    running = false;
+    finished = false;
+    started = false;
+    cancelAnimationFrame(rafId);
+    rafId = null;
+    if (syncInput) inputEl.value = String(clamped);
+    setStatus('准备就绪');
+    syncUI();
+  }
+
+  inputEl.addEventListener('input', () => {
+    const value = parseFloat(inputEl.value);
+    if (Number.isFinite(value) && value >= MIN_SECONDS && value <= MAX_SECONDS) {
+      setDuration(value, { syncInput: false });
+    }
+  });
+  inputEl.addEventListener('blur', () => {
+    const value = parseFloat(inputEl.value);
+    setDuration(Number.isFinite(value) && value > 0 ? value : DEFAULT_SECONDS);
+  });
+
+  presetsEl.addEventListener('click', (event) => {
+    const btn = event.target.closest('.preset');
+    if (!btn) return;
+    setDuration(Number(btn.dataset.seconds));
+  });
+
+  /* ---------- 音效 ---------- */
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      audioCtx = new Ctx();
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+
+  function beep() {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [[0, 880], [0.18, 880], [0.36, 1174]].forEach(([delay, freq]) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, now + delay);
+      gain.gain.exponentialRampToValueAtTime(0.3, now + delay + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + 0.16);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now + delay);
+      osc.stop(now + delay + 0.18);
+    });
+  }
+
+  soundBtn.addEventListener('click', () => {
+    soundOn = !soundOn;
+    soundBtn.textContent = soundOn ? '🔔 音效开' : '🔕 音效关';
+    soundBtn.setAttribute('aria-pressed', String(soundOn));
+    if (soundOn) { ensureAudio(); beep(); }
+  });
+
+  /* ---------- 事件 ---------- */
+
+  toggleBtn.addEventListener('click', toggle);
+  resetBtn.addEventListener('click', reset);
+
+  document.addEventListener('keydown', (event) => {
+    const tag = document.activeElement && document.activeElement.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (event.code === 'Space') {
+      event.preventDefault();
+      toggle();
+    } else if (event.key === 'r' || event.key === 'R') {
+      event.preventDefault();
+      reset();
+    }
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && running) {
+      // 页面在后台时 rAF 会暂停，用原始结束时间戳重算剩余时间，避免计时漂移
+      remainingMs = Math.max(0, endAt - performance.now());
+      if (remainingMs <= 0) { finish(); return; }
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(tick);
+    }
+  });
+
+  syncUI();
+})();
+</script>
+</body>
+</html>
