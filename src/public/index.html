@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agent 工作台</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header><strong>Agent 工作台</strong></header>
+  <main>
+    <aside aria-label="会话列表">
+      <form id="create">
+        <input name="title" aria-label="会话名称" placeholder="会话名称（可选）" maxlength="100">
+        <button>新建会话</button>
+      </form>
+      <nav id="sessions" aria-label="会话"></nav>
+    </aside>
+    <section id="conversation">
+      <h1 id="title">选择或新建会话</h1>
+      <p id="error" role="alert" hidden></p>
+      <div id="messages"></div>
+      <form id="send" hidden>
+        <label for="message">消息</label>
+        <textarea id="message" name="message" rows="4" placeholder="交给 Codex 一项任务"></textarea>
+        <button>发送</button>
+      </form>
+    </section>
+    <section id="results" hidden>
+      <h2>会话材料</h2>
+      <form id="upload">
+        <label for="material">选择文件（.md、.txt、.csv，最大 1 MiB）</label>
+        <input id="material" type="file" accept=".md,.txt,.csv">
+        <button>上传</button>
+      </form>
+      <p id="upload-status" role="status" hidden></p>
+      <ul id="uploads"></ul>
+      <h2>运行进度</h2>
+      <p id="status" role="status"></p>
+      <ol id="progress" aria-label="进度事件"></ol>
+      <h2>产物</h2>
+      <ul id="artifacts"></ul>
+    </section>
+  </main>
+</body>
+</html>

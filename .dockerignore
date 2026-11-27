@@ -1,0 +1,7 @@
+.git
+.env
+.env.*
+.codex
+node_modules
+data
+.DS_Store
